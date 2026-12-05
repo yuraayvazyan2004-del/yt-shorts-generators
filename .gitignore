@@ -1,0 +1,10 @@
+out/
+out_daily/
+out_en/
+test/
+channel/
+voices/*.onnx
+__pycache__/
+*.mp4
+*.wav
+*.png
