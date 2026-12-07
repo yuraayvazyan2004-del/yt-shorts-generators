@@ -814,8 +814,86 @@ class Clacks(Fmt):
             ctext(d, 1640, f"{self.N} clacks = pi", F(64))
 
 
+# ---- 9. BILLIARD: a light beam bounces inside a regular polygon (exact reflections), painting its path.
+class Billiard(Fmt):
+    NAMES = {5: "pentagon", 6: "hexagon", 7: "heptagon"}
+    NOTES = [330, 392, 440, 494, 523, 587, 659]
+
+    def __init__(self, seed):
+        super().__init__(seed)
+        rng = self.rng
+        self.sides = rng.choice([5, 6, 7])
+        self.cx, self.cy, self.R = CX, 880, 430
+        phi = rng.uniform(0, 2 * math.pi)
+        self.verts = [(self.cx + self.R * math.cos(phi + 2 * math.pi * k / self.sides),
+                       self.cy + self.R * math.sin(phi + 2 * math.pi * k / self.sides)) for k in range(self.sides)]
+        self.pts, self.edges = self.trace(rng, 240)
+        self.N = len(self.edges)
+        self.h0 = rng.random()
+        name = self.NAMES[self.sides]
+        self.title = f"A light beam bounces inside a {name}. Where will it hit next?"
+        self.voice = f"A light beam bounces inside a {name}. Each wall it touches plays a note. Can you predict the next wall?"
+        self.frames = int(18 * FPS)
+        self.meta = {"sides": self.sides, "bounces": self.N}
+        for k, e in enumerate(self.edges):
+            t = 1.0 + (k + 1) / self.N * 14.0
+            self.ev(t, tone(self.NOTES[e % len(self.NOTES)], 0.12, 0.25, 25, (1.0, 0.2)))
+
+    def trace(self, rng, n):
+        p = (self.cx + rng.uniform(-150, 150), self.cy + rng.uniform(-150, 150))
+        ang = rng.uniform(0, 2 * math.pi)
+        d = (math.cos(ang), math.sin(ang))
+        pts, edges, last = [p], [], -1
+        m = self.sides
+        for _ in range(n):
+            best = None
+            for e in range(m):
+                if e == last:
+                    continue
+                a = self.verts[e]
+                b = self.verts[(e + 1) % m]
+                ex, ey = b[0] - a[0], b[1] - a[1]
+                den = d[0] * ey - d[1] * ex
+                if abs(den) < 1e-12:
+                    continue
+                w0, w1 = a[0] - p[0], a[1] - p[1]
+                t = (w0 * ey - ex * w1) / den
+                s = (w0 * d[1] - w1 * d[0]) / den
+                if t > 1e-6 and -1e-9 <= s <= 1 + 1e-9 and (best is None or t < best[0]):
+                    best = (t, e)
+            t, e = best
+            p = (p[0] + t * d[0], p[1] + t * d[1])
+            a, b = self.verts[e], self.verts[(e + 1) % m]
+            ex, ey = b[0] - a[0], b[1] - a[1]
+            L = math.hypot(ex, ey)
+            nx, ny = -ey / L, ex / L
+            dot = d[0] * nx + d[1] * ny
+            d = (d[0] - 2 * dot * nx, d[1] - 2 * dot * ny)
+            pts.append(p)
+            edges.append(e)
+            last = e
+        return pts, edges
+
+    def draw(self, d, img, i):
+        t = i / FPS
+        e = min(1.0, max(0.0, (t - 1.0) / 14.0)) * self.N
+        k = min(int(e), self.N - 1)
+        f = e - k
+        d.polygon(self.verts, outline=(200, 200, 220), width=6)
+        for j in range(k):
+            d.line([self.pts[j], self.pts[j + 1]], fill=hue(self.h0 + j / self.N * 0.9, 0.8, 1.0), width=5)
+        a, b = self.pts[k], self.pts[k + 1]
+        head = (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
+        d.line([a, head], fill=hue(self.h0 + k / self.N * 0.9, 0.8, 1.0), width=5)
+        circle(d, head[0], head[1], 13, fill=(255, 255, 255))
+        ctext(d, 1400, str(min(int(e), self.N)), F(150))
+        ctext(d, 1580, "BOUNCES", F(52))
+        if t >= 15.0:
+            ctext(d, 1700, "Did you predict the last wall?", F(46))
+
+
 FORMATS = {"layers": Layers, "split": Split, "melody": Melody, "pendulum": Pendulum, "galton": Galton, "sort": Sort,
-           "ripple": Ripple, "clacks": Clacks}
+           "ripple": Ripple, "billiard": Billiard}
 
 
 # ---------------------------------------------------------------- render
