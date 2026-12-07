@@ -687,7 +687,72 @@ class Sort(Fmt):
         ctext(d, 1700, self.algo.upper(), F(60))
 
 
-FORMATS = {"layers": Layers, "split": Split, "melody": Melody, "pendulum": Pendulum, "galton": Galton, "sort": Sort}
+# ---- 7. RIPPLE: drops hit a pond, rings spread and interfere (no balls)
+class Ripple(Fmt):
+    PENTA = [220.0, 261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33]
+
+    def __init__(self, seed):
+        super().__init__(seed)
+        rng = self.rng
+        self.gw, self.gh = 216, 384  # low-res field, upscaled to 1080x1920
+        self.n = rng.choice([14, 16, 18])
+        self.speed = rng.uniform(55, 75)   # grid cells per second
+        self.decay = rng.uniform(0.18, 0.3)
+        self.wl = rng.uniform(14, 20)      # wavelength in grid cells
+        self.drops = []
+        t = 0.8
+        for _ in range(self.n):
+            x = rng.uniform(20, self.gw - 20)
+            y = rng.uniform(20, self.gh - 20)
+            self.drops.append((t, x, y))
+            t += rng.uniform(0.45, 0.9)
+        self.tend = t
+        self.title = "Every drop sends out rings. What happens when they meet?"
+        self.tlines, self.tfont = fit_lines(self.title, 980)
+        self.voice = rng.choice([f"{self.n} drops hit the pond. Every ring spreads out. Watch what happens when they meet.",
+                                 f"Watch {self.n} drops hit one pond. Can you predict where the rings cancel out?"])
+        yy, xx = np.mgrid[0:self.gh, 0:self.gw].astype(np.float64)
+        self.dist = [np.hypot(xx - x, yy - y) for _, x, y in self.drops]
+        for t0, x, y in self.drops:
+            k = min(len(self.PENTA) - 1, int(x / self.gw * len(self.PENTA)))
+            self.ev(t0, tone(self.PENTA[k], 1.3, 0.3, 2.8, (1.0, 0.25, 0.08)))
+            self.ev(t0, noise_burst(0.06, 0.18, 70, seed=int(t0 * 1000) + seed_offset(self.seed)))
+        self.frames = int((self.tend + 3.5) * FPS)
+        self.meta = {"drops": self.n}
+
+    def field(self, t):
+        v = np.zeros((self.gh, self.gw))
+        for (t0, _, _), D in zip(self.drops, self.dist):
+            age = t - t0
+            if age <= 0:
+                continue
+            amp = np.exp(-age * self.decay) * np.exp(-D / (self.gw * 0.9))
+            wave = np.sin((D - self.speed * age) * 2 * math.pi / self.wl)
+            v += np.where(D < self.speed * age, wave * amp, 0.0)
+        return v
+
+    def draw(self, d, img, i):
+        v = self.field(i / FPS)
+        a = np.tanh(v * 0.9)
+        bg = np.array([10, 14, 30], float)
+        warm = np.array([255, 200, 90], float)
+        cool = np.array([70, 170, 255], float)
+        p = np.clip(a, 0, 1)[..., None]
+        q = np.clip(-a, 0, 1)[..., None]
+        rgb = bg * (1 - p - q) + warm * p + cool * q
+        field_img = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).resize((W, H), Image.BICUBIC)
+        img.paste(field_img, (0, 0))
+        for j, line in enumerate(self.tlines):
+            ctext(d, 120 + j * (self.tfont.size + 14), line, self.tfont)
+        ctext(d, 1700, "REAL WAVE PHYSICS", F(56))
+
+
+def seed_offset(seed):
+    return (seed * 7919) % 100000
+
+
+FORMATS = {"layers": Layers, "split": Split, "melody": Melody, "pendulum": Pendulum, "galton": Galton, "sort": Sort,
+           "ripple": Ripple}
 
 
 # ---------------------------------------------------------------- render
