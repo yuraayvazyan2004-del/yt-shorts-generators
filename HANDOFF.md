@@ -68,7 +68,7 @@
 | Дата | postId | rev | Название |
 |---|---|---|---|
 | 2026-12-08 | 09bcc053-e67c-4e46-9609-4b30f353058a | 41ee94c0 | Guess the song (melody) |
-| 2026-12-09 | 7c8a55d9-70e1-467f-bac9-c8e2babd4edf | 7eaa73cf | Can the ball escape 5 rings? |
+| 2026-12-09 | 9b489807-d8a0-4020-9e77-fece76a238ca | 0b339fe4 | Two blocks, one wall. Count every clack. Where does pi hide? (формат clacks, заменил шарики; старый черновик 7c8a55d9… не использовать) |
 | 2026-12-10 | 9a52cba7-524c-47b8-bdaf-a77dcdc14f22 | 8b7ceeaa | Galton board 400 balls |
 | 2026-12-11 | 153c39eb-32a8-4dd1-b456-728be4e1cb86 | 33e8abce | Every drop sends out rings. What happens when they meet? (формат ripple, заменил шарики; старый черновик 557cea1a… не использовать) |
 | 2026-12-12 | c500f54c-5b85-4f6c-a713-0db640c08555 | ebb6d10c | Break all 12 layers |

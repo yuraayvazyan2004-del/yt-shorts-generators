@@ -751,8 +751,71 @@ def seed_offset(seed):
     return (seed * 7919) % 100000
 
 
+# ---- 8. CLACKS: two blocks slide toward a wall; every elastic hit is a clack.
+# Exact event simulation (mass ratio 10^4). Total hits = floor(pi * 100) = 314.
+class Clacks(Fmt):
+    def __init__(self, seed):
+        super().__init__(seed)
+        rng = self.rng
+        self.M = 10000.0
+        self.g = 90 / 560  # block 1 width in model units (rods touch when x2 - x1 == g)
+        x1 = rng.uniform(0.15, 0.35)
+        x2 = x1 + self.g + rng.uniform(0.15, 0.35)
+        self.states, self.kinds = self.simulate(x1, x2, 0.0, -0.5)
+        self.N = len(self.kinds)
+        self.title = "Two blocks, one wall. Count every clack. Where does pi hide?"
+        self.voice = "Two blocks, one wall. Every hit is a clack. Count them. The answer is pi."
+        self.frames = int(18 * FPS)
+        self.meta = {"clacks": self.N, "pi_hundreds": round(self.N / 100, 2)}
+        for k, kind in enumerate(self.kinds):
+            t = 1.0 + (k + 1) / self.N * 14.0
+            self.ev(t, tone(880 if kind == "p" else 260, 0.08, 0.3, 40, (1.0, 0.4, 0.15)))
+
+    def simulate(self, x1, x2, v1, v2):
+        g, M = self.g, self.M
+        states, kinds = [(x1, x2)], []
+        for _ in range(200000):
+            tw1 = x1 / -v1 if v1 < 0 else math.inf
+            tw2 = x2 / -v2 if v2 < 0 else math.inf
+            tp = (x2 - x1 - g) / (v1 - v2) if v1 > v2 else math.inf
+            tmin = min(tw1, tw2, tp)
+            if tmin == math.inf:
+                break
+            x1 += v1 * tmin
+            x2 += v2 * tmin
+            if tmin == tp:
+                x2 = x1 + g
+                v1, v2 = ((1 - M) * v1 + 2 * M * v2) / (1 + M), (2 * v1 + (M - 1) * v2) / (1 + M)
+                kind = "p"
+            elif tmin == tw2:
+                x2, v2, kind = 0.0, -v2, "w2"
+            else:
+                x1, v1, kind = 0.0, -v1, "w1"
+            states.append((x1, x2))
+            kinds.append(kind)
+        return states, kinds
+
+    def draw(self, d, img, i):
+        t = i / FPS
+        e = min(1.0, max(0.0, (t - 1.0) / 14.0)) * self.N
+        k = min(int(e), self.N - 1)
+        f = e - k
+        (a1, a2), (b1, b2) = self.states[k], self.states[k + 1]
+        x1 = a1 + (b1 - a1) * f
+        x2 = a2 + (b2 - a2) * f
+        sx = lambda x: 150 + x * 560
+        cy = 1000
+        d.rectangle((140, cy - 330, 150, cy + 200), fill=(200, 200, 215))
+        d.rectangle((sx(x1), cy - 45, sx(x1) + 90, cy + 45), fill=hue(0.6, 0.6, 1.0))
+        d.rectangle((sx(x2), cy - 110, sx(x2) + 220, cy + 110), fill=hue(0.08, 0.6, 1.0))
+        ctext(d, 1330, str(min(int(e), self.N)), F(170))
+        ctext(d, 1530, "CLACKS", F(52))
+        if t >= 15.0:
+            ctext(d, 1640, f"{self.N} clacks = pi", F(64))
+
+
 FORMATS = {"layers": Layers, "split": Split, "melody": Melody, "pendulum": Pendulum, "galton": Galton, "sort": Sort,
-           "ripple": Ripple}
+           "ripple": Ripple, "clacks": Clacks}
 
 
 # ---------------------------------------------------------------- render
