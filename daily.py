@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pick today's format (no repeats within a 7-day cycle, never the same type two days running),
+"""Pick today's format (no repeats within a cycle of len(NEW)+1 days, never the same type two days running),
 render it, and write out_daily/<date>/post.json with title/description for publishing.
 
 Usage: python3 daily.py [--date 2026-12-08]
@@ -7,33 +7,34 @@ Usage: python3 daily.py [--date 2026-12-08]
 import argparse, datetime as dt, json, os, random, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NEW = ["layers", "melody", "galton", "split", "sort", "pendulum"]
+NEW = ["layers", "melody", "galton", "sort", "pendulum", "billiard"]  # "split" and "ripple" dropped
 BALL = ["single", "race", "grow", "rings"]
+CYCLE = len(NEW) + 1  # every NEW format once plus one ball video
 EPOCH = dt.date(2026, 12, 8)  # Dec 5-7 already scheduled with ball videos
 
 TAGS = {
     "layers": "#satisfying #simulation #physics #oddlysatisfying #shorts",
     "melody": "#satisfying #music #guessthesong #bouncingball #shorts",
     "galton": "#satisfying #math #bellcurve #probability #shorts",
-    "split": "#satisfying #simulation #physics #oddlysatisfying #shorts",
     "sort": "#satisfying #coding #algorithm #sortingalgorithm #shorts",
     "pendulum": "#satisfying #physics #pendulumwave #oddlysatisfying #shorts",
+    "billiard": "#satisfying #math #geometry #physics #shorts",
     "ball": "#satisfying #simulation #bouncingball #oddlysatisfying #shorts",
 }
 DESC = {
     "layers": "One ball, many layers. Every hit cracks the ring. How long until it breaks out? Honest physics simulation, no cuts.",
     "melody": "Every bounce plays the next note. Comment your guess before the reveal!",
     "galton": "Every ball goes left or right at random, yet the same shape appears every time: the bell curve.",
-    "split": "Every time a ball touches the wall, a new ball is born. Watch it explode.",
     "sort": "A sorting algorithm, visualized and turned into sound. Each tone is the height of a bar.",
     "pendulum": "Each pendulum swings at a slightly different speed. Waves, chaos... and then they sync up again.",
+    "billiard": "A beam of light bounces off the walls, and every wall plays a note. Can you predict where it hits next?",
     "ball": "Real physics simulation, nothing scripted. What did you predict?",
 }
 
 
 def pick(day):
     n = (day - EPOCH).days
-    cyc, pos = divmod(n, 7)
+    cyc, pos = divmod(n, CYCLE)
     def order(c):
         r = random.Random(1000 + c)
         o = NEW[:] + [r.choice(BALL)]
@@ -43,7 +44,7 @@ def pick(day):
                 continue
             return o
     o = order(cyc)
-    if pos == 0 and cyc > 0 and order(cyc - 1)[-1] == o[0]:
+    if cyc > 0 and order(cyc - 1)[-1] == o[0]:  # swap for the whole cycle, not just day 0
         o[0], o[1] = o[1], o[0]
     return o[pos], random.Random(day.toordinal()).randint(1, 10 ** 6)
 
