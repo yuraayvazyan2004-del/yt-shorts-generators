@@ -420,7 +420,7 @@ class Pendulum(Fmt):
         self.cycle = rng.choice([30.0, 36.0])
         self.base = rng.choice([18, 21, 24])
         self.amp = 0.42
-        self.title = f"{self.n} pendulums. Wait for the end..."
+        self.title = f"Will {self.n} pendulums ever sync up?"
         self.voice = rng.choice([f"{self.n} pendulums, each a tiny bit different. Watch what happens.",
                                  "Each pendulum is a little shorter than the last. Wait for it."])
         self.frames = int((self.cycle + 3) * FPS)
@@ -646,7 +646,7 @@ class Sort(Fmt):
         target = 24 * FPS
         per = max(1, math.ceil(len(steps) / target))
         self.snaps = [steps[k] for k in range(0, len(steps), per)] + [steps[-1]]
-        self.title = f"{self.algo}, visualized (sound on)"
+        self.title = f"What does the {self.algo} sort sound like?"
         self.voice = rng.choice([f"This is {self.algo}, sorting {self.n} bars. Turn the sound on.",
                                  f"Watch {self.algo} put {self.n} shuffled bars in order."])
         self.intro = int(1.0 * FPS)

@@ -4,12 +4,13 @@ render it, and write out_daily/<date>/post.json with title/description for publi
 
 Usage: python3 daily.py [--date 2026-12-08]
 """
-import argparse, datetime as dt, json, os, random, subprocess, sys
+import argparse, datetime as dt, functools, json, os, random, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NEW = ["layers", "melody", "galton", "sort", "pendulum", "billiard"]  # "split" and "ripple" dropped
-BALL = ["single", "race", "grow", "rings"]
-CYCLE = len(NEW) + 1  # every NEW format once plus one ball video
+NEW = ["layers", "sort", "pendulum", "billiard"]  # galton and melody cut: weakest views
+BALL = ["race", "rings", "single"]  # ball-escape formats: best performers, so more of them
+PER_CYCLE_BALL = 2  # ball-escape videos per cycle
+CYCLE = len(NEW) + PER_CYCLE_BALL  # every NEW format once plus two ball-escape videos
 EPOCH = dt.date(2026, 12, 8)  # Dec 5-7 already scheduled with ball videos
 
 TAGS = {
@@ -32,21 +33,26 @@ DESC = {
 }
 
 
+@functools.lru_cache(maxsize=None)
+def order(c):
+    """Format order for cycle c: no ball-escape video first, no two ball-escape videos in a row,
+    and the cycle never repeats the previous cycle's last format."""
+    r = random.Random(1000 + c)
+    prev = order(c - 1) if c > 0 else None
+    while True:
+        o = NEW[:] + r.sample(BALL, PER_CYCLE_BALL)
+        r.shuffle(o)
+        if o[0] in BALL or any(o[i] in BALL and o[i + 1] in BALL for i in range(len(o) - 1)):
+            continue
+        if prev and o[0] == prev[-1]:
+            continue
+        return o
+
+
 def pick(day):
     n = (day - EPOCH).days
     cyc, pos = divmod(n, CYCLE)
-    def order(c):
-        r = random.Random(1000 + c)
-        o = NEW[:] + [r.choice(BALL)]
-        while True:
-            r.shuffle(o)
-            if o[0] in BALL or any(o[i] in BALL for i in (0,)):
-                continue
-            return o
-    o = order(cyc)
-    if cyc > 0 and order(cyc - 1)[-1] == o[0]:  # swap for the whole cycle, not just day 0
-        o[0], o[1] = o[1], o[0]
-    return o[pos], random.Random(day.toordinal()).randint(1, 10 ** 6)
+    return order(cyc)[pos], random.Random(day.toordinal()).randint(1, 10 ** 6)
 
 
 def main():
