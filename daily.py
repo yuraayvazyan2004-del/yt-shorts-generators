@@ -7,7 +7,7 @@ Usage: python3 daily.py [--date 2026-12-08]
 import argparse, datetime as dt, functools, json, os, random, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NEW = ["layers", "sort", "pendulum", "billiard"]  # galton and melody cut: weakest views
+NEW = ["layers", "melody", "sort", "pendulum", "billiard"]  # galton cut; melody picks a different tune each time
 BALL = ["race", "rings", "single"]  # ball-escape formats: best performers, so more of them
 PER_CYCLE_BALL = 2  # ball-escape videos per cycle
 CYCLE = len(NEW) + PER_CYCLE_BALL  # every NEW format once plus two ball-escape videos
