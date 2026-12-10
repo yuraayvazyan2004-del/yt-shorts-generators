@@ -109,3 +109,11 @@
 3. Придумать и отрендерить **новые механики** (формат отличается от шариков и «split»), показать себе кадры, убедиться, что нет перекрытий текста и честной физики, и только потом загружать как черновики. Заменить сомнительные ролики в таблице (см. раздел 3).
 4. Ничего не спрашивать у пользователя: разрешения даны. Итоги сообщать коротко и по-русски.
 5. Следить за лимитом 3 публикации в сутки и за приватностью опубликованных роликов.
+
+## Hearing shorts: subtitles + titles (from 2026-12-10)
+Every new hearing+animation short gets burned-in subtitles and a title/description written from its transcript:
+1. `./setup_whisper.sh` (once per container; ~70 s build + model download).
+2. `python3 subtitles.py in.mp4 out.mp4 --prompt "names in the clip"` → burned-in captions + `out.srt`.
+3. Write the title and description from `out.srt`, about the hearing only (never the animation). Question-style titles do best.
+4. Upload `out.mp4` and create the vidIQ draft with that title and description.
+Don't edit videos that are already published.
