@@ -7,7 +7,8 @@ Usage: python3 daily.py [--date 2026-12-08]
 import argparse, datetime as dt, json, os, random, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NEW = ["layers", "melody", "galton", "split", "sort", "pendulum"]
+# pendulum appears twice per 7-day cycle (Yura: pendulum waves get the most views); galton/split/ripple dropped
+NEW = ["layers", "melody", "pendulum", "sort", "pendulum", "billiard"]
 BALL = ["single", "race", "grow", "rings"]
 EPOCH = dt.date(2026, 12, 8)  # Dec 5-7 already scheduled with ball videos
 
@@ -18,6 +19,7 @@ TAGS = {
     "split": "#satisfying #simulation #physics #oddlysatisfying #shorts",
     "sort": "#satisfying #coding #algorithm #sortingalgorithm #shorts",
     "pendulum": "#satisfying #physics #pendulumwave #oddlysatisfying #shorts",
+    "billiard": "#satisfying #physics #geometry #simulation #shorts",
     "ball": "#satisfying #simulation #bouncingball #oddlysatisfying #shorts",
 }
 DESC = {
@@ -26,7 +28,8 @@ DESC = {
     "galton": "Every ball goes left or right at random, yet the same shape appears every time: the bell curve.",
     "split": "Every time a ball touches the wall, a new ball is born. Watch it explode.",
     "sort": "A sorting algorithm, visualized and turned into sound. Each tone is the height of a bar.",
-    "pendulum": "Each pendulum swings at a slightly different speed. Waves, chaos... and then they sync up again.",
+    "pendulum": "Each pendulum swings at a slightly different speed. Waves, chaos... will they ever line up again? Watch to the end.",
+    "billiard": "One light beam, bouncing inside a polygon. Every wall reflects it exactly, and every wall plays a note. Can you predict the next wall?",
     "ball": "Real physics simulation, nothing scripted. What did you predict?",
 }
 
@@ -39,7 +42,7 @@ def pick(day):
         o = NEW[:] + [r.choice(BALL)]
         while True:
             r.shuffle(o)
-            if o[0] in BALL or any(o[i] in BALL for i in (0,)):
+            if o[0] in BALL or any(o[i] == o[i + 1] for i in range(len(o) - 1)):
                 continue
             return o
     o = order(cyc)

@@ -63,7 +63,7 @@
 ## 8. Расписание роликов
 
 ### Ежедневные черновики (публикует задача 2, 16:43 UTC)
-10 дек 2026: Galton убран из всех дат (мало просмотров), его дни пустые. Ежедневная задача пересоздана как `trig_01WGDNVFjRR4XHe6R8T7MAPZ` (старая `trig_01Pw72Bvji3kR3uv2AgEPx6b` выключена), лимит в ней теперь 2 ролика в день, ролики со слушаний считаются.
+10 дек 2026: Galton и ripple убраны (мало просмотров), их дни заняты новыми маятниками (Yura: маятники заходят лучше всего). Ежедневная задача пересоздана как `trig_01NPqeQMTQoa2CJpxVzdGyn1` (старые `trig_01Pw72Bvji3kR3uv2AgEPx6b` и `trig_01WGDNVFjRR4XHe6R8T7MAPZ` выключены), лимит в ней теперь 2 ролика в день, ролики со слушаний считаются.
 На 6 и 7 декабря строк нет (6 дек вышел «rings», 7 дек «grow»).
 
 | Дата | postId | rev | Название |
@@ -71,9 +71,10 @@
 | 2026-12-08 | 09bcc053-e67c-4e46-9609-4b30f353058a | 41ee94c0 | Guess the song (melody) |
 | 2026-12-09 | — | — | (пропущен: в этот день уже вышло 3 ролика) |
 | 2026-12-10 | 18be5d4b-4ee6-4472-9116-282f7908df15 | 461a0f54 | A light beam bounces inside a hexagon. Where will it hit next? (billiard, перенесён с 9 дек вместо Galton) |
-| 2026-12-11 | 153c39eb-32a8-4dd1-b456-728be4e1cb86 | 33e8abce | Every drop sends out rings. What happens when they meet? (формат ripple, заменил шарики; старый черновик 557cea1a… не использовать) |
+| 2026-12-11 | 0a0073ec-8fd4-4d09-b995-e922e46f8720 | fea5f0ef | Will these 18 pendulums ever sync up again? (вместо ripple) |
 | 2026-12-12 | c500f54c-5b85-4f6c-a713-0db640c08555 | ebb6d10c | Break all 12 layers |
 | 2026-12-13 | a8b2d151-e436-44cb-a359-83c1956e86d6 | 8b63f97d | 18 pendulums |
+| 2026-12-14 | 137ebbb2-3375-4441-8f70-5ce9d6a197af | aa7cb5e0 | Why do 15 random-looking pendulums line up again? |
 | 2026-12-15 | f567cb69-3425-4929-a959-5adb3cc18a05 | ce05dfff | 15 pendulums |
 | 2026-12-16 | 1ca160d3-d90c-4b87-8be1-6c565be32574 | 701e3bd6 | Merge Sort, visualized |
 | 2026-12-17 | 1152c205-ac75-4836-ae6b-37cd873b20ff | c4511eaf | 1 ball turns into 500 |
@@ -83,6 +84,7 @@
 | 2026-12-21 | cf92e91e-b179-4b4a-a12f-e57a6165d2ec | 1acefded | Every bounce adds a ball, can it reach 500? |
 | 2026-12-22 | 89fffc49-241c-4200-86eb-e44e96911f3c | 37f3d7c1 | Can the ball break every layer? |
 | 2026-12-23 | 9aea3466-f3ef-471e-93b3-6c5103c9ad83 | a51cadad | Shell Sort, visualized |
+| 2026-12-24 | 437a6c3f-0bf0-4072-9685-aa69f27971ef | 75690791 | Can 18 pendulums find their way back into one line? |
 | 2026-12-25 | c7b5d808-23a0-4607-857a-9af015dc537f | ed056bb9 | 15 pendulums. Wait for the end... |
 | 2026-12-26 | 53a26277-975b-409f-8f8f-51b248586989 | 325afcbc | Five rings. One ball. |
 | 2026-12-27 | 731401db-9576-4014-93c0-d1f593fac807 | 0254c823 | Can you guess this song from the bounces? |
@@ -91,13 +93,16 @@
 | 2026-12-30 | fdfcb2f8-3ec9-4c72-8b7f-70153ced90ff | 8275f114 | Can one ball escape 5 rings? |
 | 2026-12-31 | 5b627355-4a2f-41ab-8418-c16e102365cd | da3c92bb | Every bounce adds a ball, how fast to 1,000? |
 | 2027-01-01 | 334148a2-a035-4391-908e-aa2b6cbd0f86 | 7c5ec9e5 | Name the tune from the bounces |
+| 2027-01-02 | 51f9d743-eea0-4e45-ac03-50b38a3cc0c6 | f1534434 | How long until 12 pendulums swing as one? |
+| 2027-01-03 | 1a592a2b-268b-4b42-a54f-2ea7dc50a9de | 2301ab91 | 12 pendulums, all different speeds. Can they line up again? |
 | 2027-01-04 | f305d093-bb9f-49fe-8110-54feeb098e3e | 1b9519a0 | Insertion Sort, visualized (sound on) |
+| 2027-01-05 | d3975908-5491-4bb7-a06e-02e52d8dafd5 | 61cc47df | Will these 15 pendulums ever sync up again? |
 | 2027-01-06 | 21bb2fc5-bdd6-496a-a068-389e02f1cbac | 6dfbda7a | Every bounce adds a ball. How fast to 500? |
 | 2027-01-07 | ecb29db9-0d05-449f-a34e-e9bb7ee3e4b7 | 9a8d3bb2 | Can the ball escape 5 rings? |
 | 2027-01-08 | 8aa691e6-9832-42df-bda5-0455a98717d1 | f7e8e7f7 | Every bounce plays a note. Guess the song! |
 | 2027-01-09 | 54d2518c-8b6d-4ae3-b71d-3bd7ab0ee867 | 7cf5a084 | Quick Sort, visualized (sound on) |
 
-Таблица заканчивается 9 января 2027. Актуальная версия лежит в промпте задачи 2 (`get_trigger trig_01WGDNVFjRR4XHe6R8T7MAPZ`). Если вы меняете черновик или строку, правьте и там.
+Таблица заканчивается 9 января 2027. Актуальная версия лежит в промпте задачи 2 (`get_trigger trig_01NPqeQMTQoa2CJpxVzdGyn1`). Если вы меняете черновик или строку, правьте и там.
 
 ## 9. Что делать новому чату
 1. Прочитать этот файл, при необходимости `daily.py` и `satisfy.py` из репозитория.

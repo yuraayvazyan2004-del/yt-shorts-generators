@@ -420,9 +420,13 @@ class Pendulum(Fmt):
         self.cycle = rng.choice([30.0, 36.0])
         self.base = rng.choice([18, 21, 24])
         self.amp = 0.42
-        self.title = f"{self.n} pendulums. Wait for the end..."
-        self.voice = rng.choice([f"{self.n} pendulums, each a tiny bit different. Watch what happens.",
-                                 "Each pendulum is a little shorter than the last. Wait for it."])
+        self.title = rng.choice([f"Will these {self.n} pendulums ever sync up again?",
+                                 f"{self.n} pendulums, all different speeds. Can they line up again?",
+                                 f"Can {self.n} pendulums find their way back into one line?",
+                                 f"Why do {self.n} random-looking pendulums line up again?",
+                                 f"How long until {self.n} pendulums swing as one?"])
+        self.voice = rng.choice([f"{self.n} pendulums, each a tiny bit different. Will they ever line up again?",
+                                 "Each pendulum is a little shorter than the last. Can they sync up again?"])
         self.frames = int((self.cycle + 3) * FPS)
         self.h0 = rng.random()
         periods = [self.cycle / (self.base + i) for i in range(self.n)]
