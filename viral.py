@@ -7,6 +7,10 @@ Modes (each copies a mechanic that pulls millions of views, not anyone's look):
   song      every bounce plays the next note of a public-domain tune; the ball grows and
             leaves strings to every point it touched.  "Which song is the ball playing?" (39M, 27M)
   multiply  every bounce adds one more ball, until the ring cannot hold them.  (2.7M, 1.9M, 1.3M)
+  grow      the ball grows every bounce until it fills the circle.  (10.9M)
+  trap      the ball's path becomes a wall after every bounce, until it is trapped.
+  gap       the opening shrinks every bounce: escape before it closes?
+  sides     a triangle gains a side every bounce until it is a circle.
 
 What changed against ballgen.py / satisfy.py: 60 fps, glow, antialiased ring field,
 stereo sound with reverb and a piano voice, a big counter, and an ending with a payoff.
@@ -672,23 +676,493 @@ class Multiply:
         return im
 
 
+# ------------------------------------------------------------------ shared ring helpers
+class RingBase:
+    Rw, thick = 440.0, 16
+
+    def ring_setup(self):
+        S = int(self.Rw + self.thick + 8)
+        self.box = (CX - S, CY - S, CX + S, CY + S)
+        y, x = np.mgrid[-S:S, -S:S].astype(np.float32)
+        R = np.sqrt(x * x + y * y)
+        self.Rgrid = R
+        self.ring_a = (np.clip(R - self.Rw + 0.5, 0, 1) * np.clip(self.Rw + self.thick - R + 0.5, 0, 1))[..., None]
+        self.TH = np.arctan2(y, x)
+        self.lut = hue_lut(1024, 0.75, 1.0)
+
+    def draw_ring(self, arr, t, alpha=None, spin=0.06):
+        x0, y0, x1, y1 = self.box
+        sub = arr[y0:y1, x0:x1]
+        idx = (((self.TH / (2 * np.pi)) + t * spin) % 1.0 * 1023).astype(np.int32)
+        a = self.ring_a if alpha is None else alpha
+        sub[:] = (sub * (1 - a) + self.lut[idx] * a).astype(np.uint8)
+
+    def fonts(self):
+        self.f_title = fit(self.title, W - 110, 84)
+        self.f_count = font(140)
+        self.f_small = font(52, False)
+
+    def hud(self, im, count, label, end=None, sub=None, endcol=(255, 225, 90), countcol=(255, 255, 255)):
+        d = ImageDraw.Draw(im)
+        text(d, (CX, 255), self.title, self.f_title)
+        if end:
+            text(d, (CX, 455), end, fit(end, W - 100, 150), fill=endcol)
+            text(d, (CX, 1660), sub, self.f_small, stroke=5)
+        else:
+            text(d, (CX, 455), count, self.f_count, fill=countcol)
+            text(d, (CX, 1660), label, self.f_small, fill=(210, 210, 225), stroke=5)
+        return im
+
+
+def bounce_vel(vx, vy, nx, ny, rng, kick, lo, hi):
+    dot = vx * nx + vy * ny
+    vx, vy = vx - 2 * dot * nx, vy - 2 * dot * ny
+    k = rng.uniform(-kick, kick)
+    vx, vy = vx - ny * k, vy + nx * k
+    s = math.hypot(vx, vy)
+    s2 = min(hi, max(lo, s))
+    return vx / s * s2, vy / s * s2
+
+
+# ------------------------------------------------------------------ grow
+class Grow(RingBase):
+    title = "The ball grows every bounce.\nWill it fill the circle?"
+
+    def __init__(self, seed, step=4.2):
+        self.seed, self.rng, self.step = seed, random.Random(seed), step
+        self.r0 = 16.0
+
+    def simulate(self, max_t):
+        rng = self.rng
+        x, y = CX + rng.uniform(-80, 80), CY - rng.uniform(50, 200)
+        a = rng.uniform(0, 2 * math.pi)
+        vx, vy, r, g = 700 * math.cos(a), 700 * math.sin(a), self.r0, 1700.0
+        sub, t = 10, 0.0
+        dt = 1 / (FPS * sub)
+        events, states, done, n = [], [], None, 0
+        full = self.Rw * 0.965
+        for _ in range(int(max_t * FPS)):
+            for _ in range(sub):
+                t += dt
+                if done is None:
+                    vy += g * dt
+                    x += vx * dt
+                    y += vy * dt
+                dx, dy = x - CX, y - CY
+                d = math.hypot(dx, dy) or 1e-6
+                if done is None and d + r >= self.Rw:
+                    nx, ny = dx / d, dy / d
+                    if vx * nx + vy * ny > 0:
+                        vx, vy = bounce_vel(vx, vy, nx, ny, rng, 80, 900, 1700)
+                        n += 1
+                        r = min(full, r + self.step)
+                        events.append((t, n, CX + nx * self.Rw, r))
+                        if r >= full:
+                            done = t
+                    x, y = CX + nx * (self.Rw - r), CY + ny * (self.Rw - r)
+                if done is not None:
+                    x += (CX - x) * 0.02
+                    y += (CY - y) * 0.02
+            states.append((t, x, y, r, n))
+            if done is not None and t > done + TAIL:
+                break
+        self.events, self.states, self.done = events, states, done
+        return self
+
+    def ok(self, lo=24, hi=42):
+        if self.done is None or not lo <= self.done <= hi:
+            return False
+        ts = [e[0] for e in self.events]
+        return np.diff([0.0] + ts).max() < 1.2
+
+    def audio(self, path, total):
+        mix = Mix(total)
+        last = -1
+        for t, n, px, r in self.events:
+            if t - last > 0.05:
+                mix.add(marimba(penta_hz(int(r / self.Rw * 16), 48)), t, 0.6, (px - CX) / 600)
+                last = t
+        mix.add(pop(70, 0.9), self.done, 1.0)
+        fanfare(mix, self.done + 0.05, 60)
+        mix.write(path, total)
+
+    def setup(self):
+        self.ring_setup()
+        self.fonts()
+        self.ghosts = []
+        self.ei = 0
+
+    def frame(self, bg, fi):
+        t, bx, by, r, n = self.states[fi]
+        arr = bg.copy()
+        self.draw_ring(arr, t)
+        im = Image.fromarray(arr)
+        d = ImageDraw.Draw(im, "RGBA")
+        while self.ei < len(self.events) and self.events[self.ei][0] <= t:
+            self.ghosts.append((self.events[self.ei][0], bx, by, r))
+            self.ei += 1
+        col = hsv(0.6 - 0.6 * r / self.Rw, 0.75, 1.0)
+        for gt, gx, gy, gr in self.ghosts[-8:]:
+            age = t - gt
+            if age < 0.6:
+                d.ellipse([gx - gr, gy - gr, gx + gr, gy + gr], outline=col + (int(200 * (1 - age / 0.6)),), width=4)
+        done = self.done is not None and t >= self.done
+        if done:
+            age = t - self.done
+            d.ellipse([CX - r, CY - r, CX + r, CY + r], fill=col + (255,))
+            if age < 0.5:
+                d.rectangle([0, 0, W, H], fill=(255, 255, 255, int(200 * (1 - age / 0.5))))
+        else:
+            paste_ball(im, bx, by, r, col)
+        im = glow(im, 0.8)
+        pct = int(round(100 * r / (self.Rw * 0.965))) if not done else 100
+        return self.hud(im, f"{pct}%", f"{n} bounces", end="FULL!" if done else None,
+                        sub=f"{n} bounces in {mmss(self.done or 0)}", countcol=col)
+
+
+# ------------------------------------------------------------------ trap
+TRAP_SPEED = 300.0
+
+
+class Trap(RingBase):
+    title = "Its path becomes a wall.\nWill it get trapped?"
+
+    def __init__(self, seed, speed=None):
+        self.seed, self.rng, self.speed = seed, random.Random(seed), speed or TRAP_SPEED
+        self.br = 12.0
+
+    def simulate(self, max_t):
+        rng = self.rng
+        x, y = CX + rng.uniform(-30, 30), CY + rng.uniform(-30, 30)
+        a = rng.uniform(0, 2 * math.pi)
+        vx, vy = self.speed * math.cos(a), self.speed * math.sin(a)
+        segs = np.zeros((0, 4))
+        armed = np.zeros(0, bool)
+        sub, t = 8, 0.0
+        dt = 1 / (FPS * sub)
+        events, states, done = [], [], None
+        last_pt = (x, y)
+        lens, pts_hist = [], []
+        for _ in range(int(max_t * FPS)):
+            for _ in range(sub):
+                t += dt
+                if done is not None:
+                    continue
+                x += vx * dt
+                y += vy * dt
+                hit = None
+                dx, dy = x - CX, y - CY
+                d = math.hypot(dx, dy)
+                if d + self.br >= self.Rw:
+                    nx, ny = dx / d, dy / d
+                    if vx * nx + vy * ny > 0:
+                        hit = (nx, ny)
+                    x, y = CX + nx * (self.Rw - self.br), CY + ny * (self.Rw - self.br)
+                elif len(segs):
+                    ax, ay, bx2, by2 = segs[:, 0], segs[:, 1], segs[:, 2], segs[:, 3]
+                    ex, ey = bx2 - ax, by2 - ay
+                    L2 = np.maximum(ex * ex + ey * ey, 1e-6)
+                    u = np.clip(((x - ax) * ex + (y - ay) * ey) / L2, 0, 1)
+                    px, py = ax + u * ex, ay + u * ey
+                    qx, qy = x - px, y - py
+                    dist = np.hypot(qx, qy)
+                    armed |= dist > self.br + 1.5
+                    dd = np.where(armed, dist, 1e9)
+                    k = int(np.argmin(dd))
+                    if dd[k] < self.br and dd[k] > 1e-6:
+                        nx, ny = -qx[k] / dist[k], -qy[k] / dist[k]
+                        if vx * nx + vy * ny > 0:
+                            hit = (nx, ny)
+                        x, y = px[k] - nx * self.br, py[k] - ny * self.br
+                if hit:
+                    nx, ny = hit
+                    vx, vy = bounce_vel(vx, vy, nx, ny, rng, 60, self.speed, self.speed)
+                    if math.hypot(x - last_pt[0], y - last_pt[1]) > 4:
+                        segs = np.vstack([segs, [last_pt[0], last_pt[1], x, y]])
+                        armed = np.append(armed, False)
+                    events.append((t, len(segs), x))
+                    last_pt = (x, y)
+                    pts_hist.append((x, y))
+                    if len(pts_hist) >= 14:
+                        q = np.array(pts_hist[-14:])
+                        if np.hypot(*(q - q.mean(0)).T).max() < 55:
+                            done = t
+            states.append((t, x, y, len(segs)))
+            if done is not None and t > done + TAIL:
+                break
+        self.segs, self.events, self.states, self.done = segs, events, states, done
+        return self
+
+    def ok(self, lo=11, hi=22):
+        if self.done is None or not lo <= self.done <= hi:
+            return False
+        return len(self.segs) >= 28
+
+    def audio(self, path, total):
+        mix = Mix(total)
+        last = -1
+        for t, n, px in self.events:
+            if t - last > 0.04:
+                mix.add(pluck(penta_hz(min(n, 70) // 4, 55)), t, 0.5, (px - CX) / 600)
+                last = t
+        for k, m in enumerate((67, 63, 60, 55)):
+            mix.add(piano(midi_hz(m), 2.2, k), self.done + 0.2 * k, 0.4)
+        mix.write(path, total)
+
+    def setup(self):
+        self.ring_setup()
+        self.fonts()
+
+    def frame(self, bg, fi):
+        t, bx, by, n = self.states[fi]
+        arr = bg.copy()
+        self.draw_ring(arr, t)
+        im = Image.fromarray(arr)
+        d = ImageDraw.Draw(im, "RGBA")
+        for k in range(n):
+            ax, ay, ex, ey = self.segs[k]
+            d.line([(ax, ay), (ex, ey)], fill=hsv(k * 0.037, 0.75, 1.0) + (255,), width=6)
+        done = self.done is not None and t >= self.done
+        col = (255, 255, 255)
+        if done and int((t - self.done) * 6) % 2 == 0:
+            col = (255, 90, 90)
+        paste_ball(im, bx, by, self.br, col)
+        im = glow(im, 0.9)
+        return self.hud(im, f"{n}", "walls", end="TRAPPED!" if done else None,
+                        sub=f"after {n} walls, {mmss(self.done or 0)}", endcol=(255, 110, 110))
+
+
+# ------------------------------------------------------------------ shrinking gap
+GAP0, SHRINK = 36.0, 0.965
+
+
+class Gap(RingBase):
+    title = "The gap shrinks every bounce.\nWill it escape in time?"
+
+    def __init__(self, seed, want="escape"):
+        self.seed, self.rng, self.want = seed, random.Random(seed), want
+        self.br, self.gap0, self.shrink = 18.0, math.radians(GAP0), SHRINK
+        self.omega = self.rng.uniform(0.7, 1.2) * self.rng.choice((-1, 1))
+        self.phase = self.rng.uniform(0, 2 * math.pi)
+
+    def simulate(self, max_t):
+        rng = self.rng
+        x, y = CX + rng.uniform(-40, 40), CY + rng.uniform(-40, 40)
+        a = rng.uniform(0, 2 * math.pi)
+        vx, vy, g = 600 * math.cos(a), 600 * math.sin(a), 1400.0
+        gap, sub, t = self.gap0, 8, 0.0
+        dt = 1 / (FPS * sub)
+        events, states, done, outcome, n = [], [], None, None, 0
+        minimum = 2 * math.asin((self.br + 2) / self.Rw)
+        for _ in range(int(max_t * FPS)):
+            for _ in range(sub):
+                t += dt
+                vy += g * dt
+                x += vx * dt
+                y += vy * dt
+                if outcome:
+                    continue
+                dx, dy = x - CX, y - CY
+                d = math.hypot(dx, dy)
+                if d + self.br < self.Rw:
+                    continue
+                marg = math.asin(self.br / self.Rw)
+                rel = (math.atan2(dy, dx) - (self.phase + self.omega * t)) % (2 * math.pi)
+                if marg < rel < gap - marg:
+                    if d >= self.Rw:
+                        outcome, done = "escape", t
+                        events.append((t, "escape", n, x))
+                    continue
+                nx, ny = dx / d, dy / d
+                x, y = CX + nx * (self.Rw - self.br), CY + ny * (self.Rw - self.br)
+                if vx * nx + vy * ny > 0:
+                    vx, vy = bounce_vel(vx, vy, nx, ny, rng, 60, 700, 1450)
+                    n += 1
+                    gap *= self.shrink
+                    events.append((t, "bounce", n, x))
+                    if gap < minimum:
+                        outcome, done = "closed", t
+                        events.append((t, "closed", n, x))
+            states.append((t, x, y, gap, n))
+            if done is not None and t > done + TAIL:
+                break
+        self.events, self.states, self.done, self.outcome = events, states, done, outcome
+        self.min_gap = minimum
+        return self
+
+    def ok(self, lo=14, hi=34):
+        if self.done is None or not lo <= self.done <= hi or self.outcome != self.want:
+            return False
+        if self.want == "escape":
+            return self.states[-1][3] < 2.1 * self.min_gap
+        return True
+
+    def audio(self, path, total):
+        mix = Mix(total)
+        for t, kind, n, x in self.events:
+            if kind == "bounce":
+                mix.add(marimba(midi_hz(48 + PENTA[n % 5] + 12 * min(2, n // 15))), t, 0.55, (x - CX) / 600)
+        if self.outcome == "escape":
+            fanfare(mix, self.done, 64)
+        else:
+            for k, m in enumerate((67, 63, 60, 55)):
+                mix.add(piano(midi_hz(m), 2.2, k), self.done + 0.2 * k, 0.4)
+        mix.write(path, total)
+
+    def setup(self):
+        self.ring_setup()
+        self.fonts()
+        self.trail = []
+        self.particles = []
+
+    def frame(self, bg, fi):
+        t, bx, by, gap, n = self.states[fi]
+        arr = bg.copy()
+        rel = (self.TH - (self.phase + self.omega * t)) % (2 * np.pi)
+        dist = np.where(rel < gap, -np.minimum(rel, gap - rel), np.minimum(rel - gap, 2 * np.pi - rel)) * self.Rw
+        open_now = not (self.outcome == "closed" and t >= self.done)
+        a = self.ring_a * (np.clip(dist + 0.5, 0, 1)[..., None] if open_now else 1)
+        self.draw_ring(arr, t, a)
+        im = Image.fromarray(arr)
+        d = ImageDraw.Draw(im, "RGBA")
+        if open_now:
+            for ang in (self.phase + self.omega * t, self.phase + self.omega * t + gap):
+                ex, ey = CX + (self.Rw + 8) * math.cos(ang), CY + (self.Rw + 8) * math.sin(ang)
+                d.ellipse([ex - 12, ey - 12, ex + 12, ey + 12], fill=(255, 255, 255, 255))
+        self.trail.append((bx, by))
+        self.trail = self.trail[-12:]
+        for k, (tx, ty) in enumerate(self.trail[:-1]):
+            f = (k + 1) / len(self.trail)
+            rr = self.br * (0.3 + 0.6 * f)
+            d.ellipse([tx - rr, ty - rr, tx + rr, ty + rr], fill=(255, 255, 255, int(130 * f)))
+        paste_ball(im, bx, by, self.br, (255, 255, 255))
+        im = glow(im)
+        done = self.done is not None and t >= self.done
+        if done and self.outcome == "escape":
+            return self.hud(im, "", "", end="ESCAPED!", sub=f"gap was {math.degrees(gap):.0f}° · {n} bounces")
+        if done:
+            return self.hud(im, "", "", end="TOO LATE!", sub=f"closed after {n} bounces", endcol=(255, 110, 110))
+        return self.hud(im, f"{math.degrees(gap):.0f}°", "gap size",
+                        countcol=hsv(0.33 * (gap - self.min_gap) / (self.gap0 - self.min_gap), 0.75, 1.0))
+
+
+# ------------------------------------------------------------------ polygon sides
+class Sides(RingBase):
+    title = "Every bounce adds a side.\nTriangle to circle?"
+
+    def __init__(self, seed, target=40):
+        self.seed, self.rng, self.target = seed, random.Random(seed), target
+        self.br = 16.0
+        self.omega = self.rng.uniform(0.35, 0.6) * self.rng.choice((-1, 1))
+
+    def simulate(self, max_t):
+        rng = self.rng
+        x, y = CX + rng.uniform(-30, 30), CY + rng.uniform(-30, 30)
+        a = rng.uniform(0, 2 * math.pi)
+        vx, vy, g = 650 * math.cos(a), 650 * math.sin(a), 1500.0
+        sides, sub, t = 3, 10, 0.0
+        dt = 1 / (FPS * sub)
+        events, states, done = [], [], None
+        for _ in range(int(max_t * FPS)):
+            for _ in range(sub):
+                t += dt
+                vy += g * dt
+                x += vx * dt
+                y += vy * dt
+                rot = self.omega * t
+                seg = 2 * math.pi / sides
+                ang = math.atan2(y - CY, x - CX)
+                i = math.floor(((ang - rot) % (2 * math.pi)) / seg)
+                na = rot + (i + 0.5) * seg
+                nx, ny = math.cos(na), math.sin(na)
+                apo = self.Rw * math.cos(math.pi / sides)
+                p = (x - CX) * nx + (y - CY) * ny
+                if p + self.br >= apo:
+                    x, y = x - nx * (p + self.br - apo), y - ny * (p + self.br - apo)
+                    if vx * nx + vy * ny > 0:
+                        vx, vy = bounce_vel(vx, vy, nx, ny, rng, 60, 950, 1600)
+                        if done is None:
+                            sides += 1
+                            events.append((t, sides, x))
+                            if sides >= self.target:
+                                done = t
+            states.append((t, x, y, sides))
+            if done is not None and t > done + TAIL:
+                break
+        self.events, self.states, self.done = events, states, done
+        return self
+
+    def ok(self, lo=18, hi=40):
+        if self.done is None or not lo <= self.done <= hi:
+            return False
+        ts = [e[0] for e in self.events]
+        return np.diff([0.0] + ts).max() < 1.4
+
+    def audio(self, path, total):
+        mix = Mix(total)
+        for t, s, x in self.events:
+            mix.add(piano(penta_hz(s - 3, 52), 1.4, s), t, 0.55, (x - CX) / 600)
+        fanfare(mix, self.done + 0.05, 64)
+        mix.write(path, total)
+
+    def setup(self):
+        self.ring_setup()
+        self.fonts()
+        self.trail = []
+
+    def frame(self, bg, fi):
+        t, bx, by, sides = self.states[fi]
+        arr = bg.copy()
+        im = Image.fromarray(arr)
+        d = ImageDraw.Draw(im, "RGBA")
+        rot = self.omega * t
+        Rv = self.Rw + 8
+        pts = [(CX + Rv * math.cos(rot + k * 2 * math.pi / sides), CY + Rv * math.sin(rot + k * 2 * math.pi / sides))
+               for k in range(sides)]
+        for k in range(sides):
+            c = hsv(k / sides + t * 0.05, 0.75, 1.0)
+            d.line([pts[k], pts[(k + 1) % sides]], fill=c + (255,), width=16)
+        for p in pts:
+            d.ellipse([p[0] - 7, p[1] - 7, p[0] + 7, p[1] + 7], fill=(255, 255, 255, 255))
+        self.trail.append((bx, by))
+        self.trail = self.trail[-12:]
+        for k, (tx, ty) in enumerate(self.trail[:-1]):
+            f = (k + 1) / len(self.trail)
+            rr = self.br * (0.3 + 0.6 * f)
+            d.ellipse([tx - rr, ty - rr, tx + rr, ty + rr], fill=(255, 255, 255, int(130 * f)))
+        paste_ball(im, bx, by, self.br, (255, 255, 255))
+        im = glow(im)
+        done = self.done is not None and t >= self.done
+        return self.hud(im, f"{sides}", "sides", end="CIRCLE!" if done else None,
+                        sub=f"{self.target} sides in {mmss(self.done or 0)}")
+
+
 # ------------------------------------------------------------------ driver
 def build(mode, seed, a):
     if mode == "escape":
         return Escape(seed, n=a.rings)
     if mode == "song":
         return Song(seed, a.song)
+    if mode == "grow":
+        return Grow(seed)
+    if mode == "trap":
+        return Trap(seed)
+    if mode == "gap":
+        return Gap(seed, a.want or "escape")
+    if mode == "sides":
+        return Sides(seed)
     return Multiply(seed, a.target, a.speed)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["escape", "song", "multiply"], required=True)
+    ap.add_argument("--mode", choices=["escape", "song", "multiply", "grow", "trap", "gap", "sides"], required=True)
     ap.add_argument("--seed", type=int, default=1, help="first seed to try")
     ap.add_argument("--rings", type=int, default=300)
     ap.add_argument("--song", choices=SONGS, default="jingle")
     ap.add_argument("--target", type=int, default=2027)
     ap.add_argument("--speed", type=float, default=330.0)
+    ap.add_argument("--want", choices=["escape", "closed"], help="gap mode: required outcome")
     ap.add_argument("--tries", type=int, default=1500)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -717,7 +1191,7 @@ def main():
         ff.stdin.write(im.tobytes())
     ff.stdin.close()
     ff.wait()
-    title = sim.title.format(n=getattr(sim, "n", getattr(sim, "target", "")))
+    title = sim.title.format(n=getattr(sim, "n", getattr(sim, "target", ""))).replace("\n", " ")
     meta = dict(mode=a.mode, seed=s, title=title, duration_s=round(total, 2), done_s=round(sim.done, 2))
     if a.mode == "song":
         meta["song"] = sim.name
