@@ -11,3 +11,4 @@ __pycache__/
 *.log
 voices/
 out_viral/
+out_batch/
