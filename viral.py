@@ -1138,7 +1138,19 @@ class Sides(RingBase):
 
 
 # ------------------------------------------------------------------ driver
+MORE_MODES = ("soft", "floors", "race", "colorwar")
+
+
 def build(mode, seed, a):
+    if mode in MORE_MODES:
+        import viral_more
+        if mode == "soft":
+            return viral_more.Soft(seed)
+        if mode == "floors":
+            return viral_more.Floors(seed, a.target if a.target != 2027 else 100)
+        if mode == "race":
+            return viral_more.Race(seed)
+        return viral_more.ColorWar(seed)
     if mode == "escape":
         return Escape(seed, n=a.rings)
     if mode == "song":
@@ -1156,7 +1168,8 @@ def build(mode, seed, a):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["escape", "song", "multiply", "grow", "trap", "gap", "sides"], required=True)
+    ap.add_argument("--mode", choices=["escape", "song", "multiply", "grow", "trap", "gap", "sides", *MORE_MODES],
+                    required=True)
     ap.add_argument("--seed", type=int, default=1, help="first seed to try")
     ap.add_argument("--rings", type=int, default=300)
     ap.add_argument("--song", choices=SONGS, default="jingle")
@@ -1193,6 +1206,7 @@ def main():
     ff.wait()
     title = sim.title.format(n=getattr(sim, "n", getattr(sim, "target", ""))).replace("\n", " ")
     meta = dict(mode=a.mode, seed=s, title=title, duration_s=round(total, 2), done_s=round(sim.done, 2))
+    meta.update(getattr(sim, "meta", {}))
     if a.mode == "song":
         meta["song"] = sim.name
     json.dump(meta, open(base + ".json", "w"), ensure_ascii=False, indent=1)
