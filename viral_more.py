@@ -19,6 +19,9 @@ from PIL import Image, ImageDraw
 from viral import (W, H, FPS, CX, CY, SR, TAIL, Mix, font, fit, text, hsv, glow, paste_ball, ball_sprite,
                    mmss, piano, marimba, pop, pluck, midi_hz, penta_hz, fanfare, env_t)
 
+PAL8 = [((255, 70, 80), "RED"), ((70, 150, 255), "BLUE"), ((80, 225, 110), "GREEN"),
+        ((255, 215, 60), "YELLOW"), ((190, 100, 255), "PURPLE"), ((255, 145, 50), "ORANGE"),
+        ((255, 120, 200), "PINK"), ((80, 235, 235), "CYAN")]
 PAL6 = [((255, 70, 80), "RED"), ((70, 150, 255), "BLUE"), ((80, 225, 110), "GREEN"),
         ((255, 215, 60), "YELLOW"), ((190, 100, 255), "PURPLE"), ((255, 145, 50), "ORANGE")]
 
@@ -614,8 +617,16 @@ class Race:
     XL, XR = 70.0, 1010.0
     GATE_Y, GATE_T = 360.0, 3.0
 
-    def __init__(self, seed):
+    # track colors: (glow, line, pegs, bumpers)
+    THEMES = [((120, 200, 255), (200, 240, 255), (200, 240, 255), (255, 120, 200)),   # ice
+              ((255, 170, 60), (255, 225, 150), (255, 230, 170), (120, 220, 255)),    # gold
+              ((210, 110, 255), (240, 200, 255), (245, 210, 255), (90, 255, 190)),    # violet
+              ((90, 255, 150), (200, 255, 215), (210, 255, 220), (255, 200, 80))]     # lime
+
+    def __init__(self, seed, n=6, theme=0):
         self.seed, self.rng = seed, random.Random(seed)
+        self.n, self.theme = n, self.THEMES[theme % len(self.THEMES)]
+        self.pal = PAL8[:n]
         self.build_course()
 
     def build_course(self):
@@ -623,7 +634,7 @@ class Race:
         segs, pegs = [], []
         XL, XR = self.XL, self.XR
         y = 440.0
-        kinds = ["pegs", "zigzag", "funnel", "bumpers"]
+        kinds = ["pegs", "zigzag", "funnel", "bumpers", "stairs"]
         order = []
         for _ in range(3):
             k = kinds[:]
@@ -653,6 +664,14 @@ class Race:
                 segs.append((XL, y + 30, gx - hw, y + 280))
                 segs.append((XR, y + 30, gx + hw, y + 280))
                 y += 380
+            elif kind == "stairs":
+                for k in range(5):
+                    yy = y + 50 + k * 115
+                    if (k + (rng.random() < 0.5)) % 2 == 0:
+                        segs.append((XL, yy, XL + 470, yy + 70))
+                    else:
+                        segs.append((XR, yy, XR - 470, yy + 70))
+                y += 50 + 5 * 115 + 60
             else:
                 placed = []
                 for _ in range(200):
@@ -673,10 +692,10 @@ class Race:
 
     def simulate(self, max_t):
         rng = self.rng
-        n, R = 6, self.R
+        n, R = self.n, self.R
         slots = list(range(n))
         rng.shuffle(slots)
-        xs = np.linspace(self.XL + 90, self.XR - 90, n)
+        xs = np.linspace(self.XL + 70, self.XR - 70, n)
         P = np.array([[xs[slots[i]] + rng.uniform(-4, 4), self.GATE_Y - R - rng.uniform(0, 30)] for i in range(n)])
         V = np.zeros((n, 2))
         A, B = self.segs[:, :2], self.segs[:, 2:]
@@ -781,7 +800,7 @@ class Race:
         self.win_t = min(fins) if fins else None
         self.winner = fin.index(self.win_t) if fins else None
         if fins:
-            self.meta = dict(winner=PAL6[self.winner][1])
+            self.meta = dict(winner=self.pal[self.winner][1], marbles=self.n)
         return self
 
     def ok(self):
@@ -814,14 +833,15 @@ class Race:
         Hc = int(self.ground + 1400)
         lay = Image.new("RGBA", (W, Hc), (0, 0, 0, 0))
         d = ImageDraw.Draw(lay)
+        gl, ln, pg, bp = self.theme
         for xw in (self.XL, self.XR):
-            d.line([(xw, 0), (xw, Hc)], fill=(120, 200, 255, 70), width=16)
-            d.line([(xw, 0), (xw, Hc)], fill=(190, 235, 255, 230), width=5)
+            d.line([(xw, 0), (xw, Hc)], fill=gl + (70,), width=16)
+            d.line([(xw, 0), (xw, Hc)], fill=ln + (230,), width=5)
         for x1, y1, x2, y2 in self.segs:
-            d.line([(x1, y1), (x2, y2)], fill=(120, 200, 255, 70), width=18)
-            d.line([(x1, y1), (x2, y2)], fill=(200, 240, 255, 240), width=7)
+            d.line([(x1, y1), (x2, y2)], fill=gl + (70,), width=18)
+            d.line([(x1, y1), (x2, y2)], fill=ln + (240,), width=7)
         for px, py, pr in self.pegs:
-            col = (255, 120, 200) if pr > 30 else (200, 240, 255)
+            col = bp if pr > 30 else pg
             d.ellipse([px - pr - 5, py - pr - 5, px + pr + 5, py + pr + 5], fill=col + (60,))
             d.ellipse([px - pr, py - pr, px + pr, py + pr], fill=col + (235,))
         sq = 30
@@ -847,7 +867,7 @@ class Race:
             ImageDraw.Draw(im).line([(self.XL, gy), (self.XR, gy)], fill=(255, 90, 90, 255), width=8)
         im = im.convert("RGB")
         for i in range(len(P)):
-            paste_ball(im, P[i, 0], P[i, 1] - top, self.R, PAL6[i][0])
+            paste_ball(im, P[i, 0], P[i, 1] - top, self.R, self.pal[i][0])
         im = glow(im, 0.55)
         d = ImageDraw.Draw(im)
         text(d, (CX, 240), self.title, self.f_title)
@@ -856,12 +876,13 @@ class Race:
         elif t < self.GATE_T + 0.7:
             text(d, (CX, 960), "GO!", self.f_big, fill=(120, 255, 140))
         if self.win_t is not None and t >= self.win_t:
-            c, name = PAL6[self.winner]
+            c, name = self.pal[self.winner]
             text(d, (CX, 410), f"{name} WINS!", self.f_win, fill=c)
         # live standings
         y = 520
+        gap = min(150, (W - 140) / self.n)
         for rank, i in enumerate(order):
-            x = CX + (rank - 2.5) * 150
-            paste_ball(im, x, y, 30, PAL6[i][0])
+            x = CX + (rank - (self.n - 1) / 2) * gap
+            paste_ball(im, x, y, 30 if self.n <= 6 else 26, self.pal[i][0])
             text(d, (x, y), str(rank + 1), self.f_rank, stroke=4)
         return im

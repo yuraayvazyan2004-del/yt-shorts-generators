@@ -1149,7 +1149,7 @@ def build(mode, seed, a):
         if mode == "floors":
             return viral_more.Floors(seed, a.target if a.target != 2027 else 100)
         if mode == "race":
-            return viral_more.Race(seed)
+            return viral_more.Race(seed, a.marbles, a.theme)
         return viral_more.ColorWar(seed)
     if mode == "escape":
         return Escape(seed, n=a.rings)
@@ -1176,6 +1176,8 @@ def main():
     ap.add_argument("--target", type=int, default=2027)
     ap.add_argument("--speed", type=float, default=330.0)
     ap.add_argument("--want", choices=["escape", "closed"], help="gap mode: required outcome")
+    ap.add_argument("--marbles", type=int, default=6, help="race mode: 2 to 8 marbles")
+    ap.add_argument("--theme", type=int, default=0, help="race mode: track color theme 0-3")
     ap.add_argument("--tries", type=int, default=1500)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
