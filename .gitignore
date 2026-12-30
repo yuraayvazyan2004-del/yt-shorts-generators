@@ -10,3 +10,10 @@ __pycache__/
 *.png
 *.log
 voices/
+out_viral/
+out_batch/
+out_fix/
+out_batch2/
+out_more/
+out_batch3/
+out_batch4/
